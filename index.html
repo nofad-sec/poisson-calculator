@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Football Poisson calculator</title>
+<meta name="description" content="Turn average goals into win, draw and score chances, then compare them with the market price.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d1d1b;--soft:#625d53;--g:#2f5e3a;--r:#a33b2a;--l:#cfc9bd;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{background:#f3efe4;color:var(--ink);font:400 19px/1.4 'Crimson Text',Georgia,serif}
+main{max-width:1000px;margin:0 auto;padding:32px 20px 48px}
+h1{font-weight:400;font-size:clamp(38px,7vw,66px);line-height:1.02;text-wrap:balance}
+h1 em{color:var(--g)}
+header p{max-width:60ch;margin:12px 0 26px;color:var(--soft);font-size:21px}
+h2{font-weight:400;font-size:28px;margin:0 0 10px}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:44px;border-top:1.5px solid var(--ink);padding-top:22px}
+fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}
+legend{padding:0;width:100%}
+.name{font-size:25px;color:var(--g);font-style:italic}
+label{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:6px 0;border-bottom:1px solid var(--l)}
+input{font:inherit;color:inherit;background:#fffdf6;border:1px solid #9b958a;border-radius:3px;padding:7px 9px;min-height:42px}
+input[type=number]{width:96px;text-align:right;font-variant-numeric:tabular-nums}
+input.name{width:100%;margin-bottom:6px}
+input:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+details{margin-bottom:18px}summary{cursor:pointer;padding:8px 0}
+.xg{font-size:22px;margin-bottom:14px}.xg b{font-weight:600;color:var(--g)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:400;font-style:italic;color:var(--soft);text-align:right;border-bottom:1.5px solid var(--ink);padding:5px 4px}
+td{text-align:right;border-bottom:1px solid var(--l);padding:8px 4px}
+th:first-child,td:first-child{text-align:left}
+td input[type=number]{width:74px}
+.up{color:var(--g);font-weight:600}.down{color:var(--r)}
+.note{font-size:17px;color:var(--soft);margin:8px 0 26px}
+.grid td,.grid th{text-align:center;border:0;padding:0;height:42px;min-width:44px}
+.grid td{border:2px solid #f3efe4}.grid th:first-child{text-align:center}
+.top{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px 24px;margin:12px 0 26px}
+.top b{font-weight:600}
+button{font:inherit;color:#fffdf6;background:var(--g);border:0;border-radius:3px;padding:10px 18px;min-height:44px;cursor:pointer}
+button:hover{background:#234a2d}
+.err{color:var(--r);min-height:1.4em}
+footer{border-top:1px solid #9b958a;margin-top:34px;padding-top:14px;color:var(--soft);font-size:17px}
+a{color:var(--g)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr);gap:16px}main{padding-top:22px}}
+</style></head><body><main>
+<header><h1>Football <em>Poisson</em> calculator</h1>
+<p>Type average goals for two teams. Get the chance of every result, a fair price, and how far the market is from it.</p></header>
+<div class="cols"><form id="f" onsubmit="return false">
+<fieldset><input class="name" id="hn" value="Home team" maxlength="28" aria-label="Home team name">
+<label>Scores at home, per game<input type="number" id="hs" value="1.8" min="0" max="9" step="0.05" inputmode="decimal"></label>
+<label>Concedes at home, per game<input type="number" id="hc" value="1.1" min="0" max="9" step="0.05" inputmode="decimal"></label></fieldset>
+<fieldset><input class="name" id="an" value="Away team" maxlength="28" aria-label="Away team name">
+<label>Scores away, per game<input type="number" id="as" value="1.3" min="0" max="9" step="0.05" inputmode="decimal"></label>
+<label>Concedes away, per game<input type="number" id="ac" value="1.6" min="0" max="9" step="0.05" inputmode="decimal"></label></fieldset>
+<details><summary>League averages and draw fix</summary>
+<label>Home goals per game<input type="number" id="lh" value="1.5" min="0.3" max="5" step="0.05" inputmode="decimal"></label>
+<label>Away goals per game<input type="number" id="la" value="1.2" min="0.3" max="5" step="0.05" inputmode="decimal"></label>
+<label>Dixon-Coles rho<input type="number" id="rho" value="-0.1" min="-0.2" max="0.1" step="0.01"></label>
+<p class="note">Put in your own league numbers, 1.5 and 1.2 are only a starting point. Rho moves some chance to 0-0 and 1-1. Set it to 0 for plain Poisson.</p></details>
+<p class="err" id="err" role="status"></p>
+<button type="button" id="share">Copy link to this match</button>
+</form>
+<section aria-live="polite"><p class="xg" id="xg"></p>
+<div class="scroll"><table><thead><tr><th>result</th><th>chance</th><th>fair price</th><th>market ¢</th><th>gap</th></tr></thead><tbody id="res"></tbody></table></div>
+<p class="note">Gap = model chance minus market price minus the 0.05 taker fee Polymarket charges on sports. Prices are for 90 minutes. A big gap often means the market knows something these averages do not, like injuries.</p>
+<h2>Every score</h2><div class="scroll"><table class="grid" id="grid"></table></div>
+<ul class="top" id="top"></ul></section></div>
+<footer>Made by <a href="https://x.com/nofadsec">@nofadsec</a>. Averages ignore injuries, red cards and motivation. This is maths practice, not betting advice.</footer>
+</main><script>
+const $=i=>document.getElementById(i),nums=['hs','hc','as','ac','lh','la','rho'],mk={h:'',d:'',a:'',o:'',b:''};
+function model(lh,la,rho,N=15){
+  const p=(l)=>{let a=[Math.exp(-l)];for(let k=1;k<=N;k++)a[k]=a[k-1]*l/k;return a},H=p(lh),A=p(la),M=[];let s=0;
+  for(let i=0;i<=N;i++){M[i]=[];for(let j=0;j<=N;j++){let t=1;
+    if(i==0&&j==0)t=1-lh*la*rho;else if(i==0&&j==1)t=1+lh*rho;else if(i==1&&j==0)t=1+la*rho;else if(i==1&&j==1)t=1-rho;
+    M[i][j]=Math.max(0,H[i]*A[j]*t);s+=M[i][j]}}
+  const r={h:0,d:0,a:0,o:0,b:0,M};
+  for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const q=M[i][j]/=s;r[i>j?'h':i<j?'a':'d']+=q;if(i+j>2)r.o+=q;if(i&&j)r.b+=q}
+  return r}
+let cur;
+const pc=x=>(x*100).toFixed(1)+'%';
+function gap(k){const v=parseFloat(mk[k]),e=$('g_'+k);if(!(v>0&&v<100)){e.textContent='';return}
+  const p=v/100,g=(cur[k]-p-.05*p*(1-p))*100;e.textContent=(g>0?'+':'−')+Math.abs(g).toFixed(1);e.className=g>0?'up':'down'}
+function run(){
+  const v={};for(const k of nums)v[k]=parseFloat($(k).value);
+  if(nums.some(k=>!isFinite(v[k]))||v.lh<=0||v.la<=0||[v.hs,v.hc,v.as,v.ac].some(x=>x<0||x>9)||Math.abs(v.rho)>.2){$('err').textContent='Check the numbers: goals from 0 to 9, rho from -0.2 to 0.1.';return}
+  $('err').textContent='';
+  const x=Math.min(v.hs*v.ac/v.lh,8),y=Math.min(v.as*v.hc/v.la,8);cur=model(x,y,v.rho);
+  const hn=$('hn').value||'Home',an=$('an').value||'Away';
+  $('xg').innerHTML='Expected goals: <b></b> to <b></b>';const b=$('xg').querySelectorAll('b');b[0].textContent=x.toFixed(2);b[1].textContent=y.toFixed(2);
+  const names={h:hn+' win',d:'Draw',a:an+' win',o:'Over 2.5 goals',b:'Both teams score'};
+  if(!$('res').children.length)for(const k in names){const t=document.createElement('tr');t.innerHTML=`<td id="n_${k}"></td><td id="c_${k}"></td><td id="p_${k}"></td><td><input type="number" id="m_${k}" min="1" max="99" step="0.1" inputmode="decimal"></td><td id="g_${k}"></td>`;$('res').append(t);$('m_'+k).value=mk[k];$('m_'+k).oninput=e=>{mk[k]=e.target.value;gap(k)}}
+  for(const k in names){$('n_'+k).textContent=names[k];$('m_'+k).setAttribute('aria-label','Market price in cents, '+names[k]);$('c_'+k).textContent=pc(cur[k]);$('p_'+k).textContent=(cur[k]*100).toFixed(1)+'¢';gap(k)}
+  let all=[],mx=0;for(let i=0;i<16;i++)for(let j=0;j<16;j++){all.push([cur.M[i][j],i,j]);mx=Math.max(mx,cur.M[i][j])}
+  let h='<tr><th scope="col">H \\ A</th>'+[0,1,2,3,4,5].map(j=>`<th scope="col">${j}</th>`).join('')+'</tr>';
+  for(let i=0;i<6;i++)h+=`<tr><th scope="row">${i}</th>`+[0,1,2,3,4,5].map(j=>{const q=cur.M[i][j],a=q/mx;return`<td style="background:rgba(47,94,58,${(a*.9).toFixed(2)});color:${a>.8?'#fffdf6':'#1d1d1b'}">${(q*100).toFixed(1)}</td>`}).join('')+'</tr>';
+  $('grid').innerHTML=h;
+  $('top').innerHTML=all.sort((p,q)=>q[0]-p[0]).slice(0,5).map(s=>`<li><b>${s[1]}-${s[2]}</b> ${pc(s[0])}</li>`).join('')}
+const q=new URLSearchParams(location.hash.slice(1));for(const k of['hn','an',...nums])if(q.has(k))$(k).value=q.get(k).slice(0,28);for(const k in mk)if(q.has('m'+k))mk[k]=q.get('m'+k);
+$('f').addEventListener('input',run);run();
+$('share').onclick=async()=>{const s=new URLSearchParams();for(const k of['hn','an',...nums])s.set(k,$(k).value);for(const k in mk)if(mk[k])s.set('m'+k,mk[k]);
+  const u=location.href.split('#')[0]+'#'+s;try{history.replaceState(null,'','#'+s)}catch(e){}
+  let ok=true;try{await navigator.clipboard.writeText(u)}catch(e){ok=false}$('share').textContent=ok?'Link copied':'Link is in the address bar';setTimeout(()=>$('share').textContent='Copy link to this match',2500)}
+</script></body></html>
